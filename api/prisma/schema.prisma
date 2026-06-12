@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Item {
+  id              String    @id @default(cuid())
+  plaidItemId     String    @unique
+  accessTokenEnc  String
+  institutionId   String?
+  institutionName String?
+  cursor          String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  accounts        Account[]
+}
+
+model Account {
+  id               String        @id @default(cuid())
+  plaidAccountId   String        @unique
+  itemId           String
+  item             Item          @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  name             String
+  officialName     String?
+  mask             String?
+  type             String
+  subtype          String?
+  currentBalance   Float?
+  availableBalance Float?
+  isoCurrencyCode  String?
+  updatedAt        DateTime      @updatedAt
+  transactions     Transaction[]
+}
+
+model Transaction {
+  id                  String    @id @default(cuid())
+  plaidTransactionId  String    @unique
+  accountId           String
+  account             Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  amount              Float
+  isoCurrencyCode     String?
+  date                DateTime
+  authorizedDate      DateTime?
+  name                String
+  merchantName        String?
+  pending             Boolean   @default(false)
+  plaidCategory       String?
+  plaidDetailCategory String?
+  customCategoryId    String?
+  customCategory      Category? @relation(fields: [customCategoryId], references: [id])
+  notes               String?
+  createdAt           DateTime  @default(now())
+
+  @@index([date])
+  @@index([accountId])
+}
+
+model Category {
+  id           String        @id @default(cuid())
+  name         String        @unique
+  color        String?
+  transactions Transaction[]
+}

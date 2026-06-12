@@ -1,0 +1,28 @@
+services:
+  api:
+    build: ./api
+    ports:
+      - "4000:4000"
+    environment:
+      DATABASE_URL: "file:/data/dev.db"
+      PLAID_CLIENT_ID: ${PLAID_CLIENT_ID}
+      PLAID_SECRET: ${PLAID_SECRET}
+      PLAID_ENV: ${PLAID_ENV:-sandbox}
+      PLAID_PRODUCTS: "transactions"
+      PLAID_COUNTRY_CODES: "US"
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
+      CORS_ORIGIN: "http://localhost:5173"
+      PORT: "4000"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: "http://localhost:4000"
+    depends_on:
+      - api
+    restart: unless-stopped
