@@ -7,6 +7,7 @@ import {
   type TransactionFilters,
 } from '../api/hooks';
 import { TransactionTable } from '../components/TransactionTable';
+import { TransactionSummary } from '../components/TransactionSummary';
 
 export function Transactions() {
   const [filters, setFilters] = useState<TransactionFilters>({ limit: 100, offset: 0 });
@@ -118,6 +119,8 @@ export function Transactions() {
           </select>
         </Field>
       </div>
+
+      <TransactionSummary filters={filters} />
 
       {txns.isLoading ? (
         <div className="text-slate-500">Loading transactions…</div>

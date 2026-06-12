@@ -97,6 +97,23 @@ export function useCategories() {
   });
 }
 
+export interface TransactionSummary {
+  totalSpent: number;
+  categoryBreakdown: Array<{ category: string | null; amount: number; count: number }>;
+}
+
+export function useTransactionSummary(filters: TransactionFilters) {
+  const { limit: _l, offset: _o, ...rest } = filters;
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(rest)) {
+    if (v !== undefined && v !== '' && v !== null) qs.set(k, String(v));
+  }
+  return useQuery({
+    queryKey: ['transactions-summary', filters],
+    queryFn: () => api.get<TransactionSummary>(`/api/transactions/summary?${qs.toString()}`),
+  });
+}
+
 export function useLinkToken() {
   return useMutation({
     mutationFn: () => api.post<{ linkToken: string }>('/api/link-token'),
