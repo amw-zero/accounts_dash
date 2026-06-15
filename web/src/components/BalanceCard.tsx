@@ -23,7 +23,10 @@ export function BalanceCard({ account }: { account: Account }) {
           </div>
         </div>
         <div className={`text-xl font-semibold ${isLiability ? 'text-rose-600' : 'text-slate-900'}`}>
-          {formatMoney(account.currentBalance, account.isoCurrencyCode)}
+          {formatMoney(
+            isLiability ? account.currentBalance : (account.availableBalance ?? account.currentBalance),
+            account.isoCurrencyCode,
+          )}
         </div>
       </div>
     </div>
