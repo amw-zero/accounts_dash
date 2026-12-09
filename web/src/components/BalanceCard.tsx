@@ -1,4 +1,5 @@
 import type { Account } from '../api/hooks';
+import { availableIfDifferent, effectiveBalance, isLiability as isLiabilityAccount } from '../lib/balance';
 
 function formatMoney(amount: number | null, currency: string | null): string {
   if (amount === null) return '—';
@@ -10,7 +11,8 @@ function formatMoney(amount: number | null, currency: string | null): string {
 }
 
 export function BalanceCard({ account }: { account: Account }) {
-  const isLiability = account.type === 'credit' || account.type === 'loan';
+  const isLiability = isLiabilityAccount(account);
+  const available = availableIfDifferent(account);
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
       <div className="text-xs uppercase tracking-wide text-slate-500">{account.institutionName ?? '—'}</div>
@@ -22,10 +24,14 @@ export function BalanceCard({ account }: { account: Account }) {
             {account.mask ? ` · ••${account.mask}` : ''}
           </div>
         </div>
-        <div className={`text-xl font-semibold ${isLiability ? 'text-rose-600' : 'text-slate-900'}`}>
-          {formatMoney(
-            isLiability ? account.currentBalance : (account.availableBalance ?? account.currentBalance),
-            account.isoCurrencyCode,
+        <div className="text-right">
+          <div className={`text-xl font-semibold ${isLiability ? 'text-rose-600' : 'text-slate-900'}`}>
+            {formatMoney(effectiveBalance(account), account.isoCurrencyCode)}
+          </div>
+          {available !== null && (
+            <div className="text-xs text-slate-500">
+              Available {formatMoney(available, account.isoCurrencyCode)}
+            </div>
           )}
         </div>
       </div>

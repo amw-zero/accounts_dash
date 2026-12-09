@@ -1,6 +1,7 @@
 import { useAccounts, useRefreshAll } from '../api/hooks';
 import { BalanceCard } from '../components/BalanceCard';
 import { AddAccountButton } from '../components/AddAccountButton';
+import { effectiveBalance, isLiability } from '../lib/balance';
 
 function formatMoney(amount: number, currency: string): string {
   try {
@@ -20,9 +21,10 @@ export function Dashboard() {
   let assets = 0;
   let liabilities = 0;
   for (const a of accounts) {
-    if (a.currentBalance === null) continue;
-    if (a.type === 'credit' || a.type === 'loan') liabilities += a.currentBalance;
-    else assets += a.currentBalance;
+    const balance = effectiveBalance(a);
+    if (balance === null) continue;
+    if (isLiability(a)) liabilities += balance;
+    else assets += balance;
   }
   const net = assets - liabilities;
 
