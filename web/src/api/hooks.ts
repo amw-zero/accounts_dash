@@ -129,6 +129,7 @@ export function useExchangePublicToken() {
       qc.invalidateQueries({ queryKey: ['accounts'] });
       qc.invalidateQueries({ queryKey: ['items'] });
       qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['transactions-summary'] });
     },
   });
 }
@@ -140,6 +141,7 @@ export function useRefreshAll() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['accounts'] });
       qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['transactions-summary'] });
     },
   });
 }
@@ -152,6 +154,7 @@ export function useDeleteItem() {
       qc.invalidateQueries({ queryKey: ['items'] });
       qc.invalidateQueries({ queryKey: ['accounts'] });
       qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['transactions-summary'] });
     },
   });
 }
@@ -172,6 +175,9 @@ export function useUpdateTransaction() {
       const { id, ...rest } = vars;
       return api.patch<{ id: string }>(`/api/transactions/${id}`, rest);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['transactions'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['transactions-summary'] });
+    },
   });
 }
