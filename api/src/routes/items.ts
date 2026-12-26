@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
+import { idParams, type IdParams } from './id-params.js';
 import { prisma } from '../db/client.js';
 import { refreshAccounts, syncTransactions } from '../plaid/sync.js';
 import { plaid } from '../plaid/client.js';
@@ -20,8 +20,8 @@ export async function itemRoutes(app: FastifyInstance) {
     return { items: items.map((i) => ({ ...i, accountCount: i.accounts.length, accounts: undefined })) };
   });
 
-  app.post('/api/items/:id/refresh', async (req, reply) => {
-    const { id } = z.object({ id: z.string() }).parse(req.params);
+  app.post<{ Params: IdParams }>('/api/items/:id/refresh', { schema: { params: idParams } }, async (req, reply) => {
+    const { id } = req.params;
     try {
       await refreshAccounts(id);
       const result = await syncTransactions(id);
@@ -52,8 +52,8 @@ export async function itemRoutes(app: FastifyInstance) {
     return { ok: true, items: items.length, added, modified, removed };
   });
 
-  app.delete('/api/items/:id', async (req) => {
-    const { id } = z.object({ id: z.string() }).parse(req.params);
+  app.delete<{ Params: IdParams }>('/api/items/:id', { schema: { params: idParams } }, async (req) => {
+    const { id } = req.params;
     const item = await prisma.item.findUnique({ where: { id } });
     if (!item) return { ok: true };
     // Best-effort remove on Plaid side

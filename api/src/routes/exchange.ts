@@ -1,24 +1,25 @@
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
 import { plaid } from '../plaid/client.js';
 import { prisma } from '../db/client.js';
 import { encrypt } from '../crypto.js';
 import { refreshAccounts, syncTransactions } from '../plaid/sync.js';
 
-const Body = z.object({
-  publicToken: z.string().min(1),
-  institutionId: z.string().optional(),
-  institutionName: z.string().optional(),
-});
+type ExchangeBody = { publicToken: string; institutionId?: string; institutionName?: string };
+
+const exchangeBody = {
+  type: 'object',
+  required: ['publicToken'],
+  properties: {
+    publicToken: { type: 'string', minLength: 1 },
+    institutionId: { type: 'string' },
+    institutionName: { type: 'string' },
+  },
+  additionalProperties: false,
+};
 
 export async function exchangeRoutes(app: FastifyInstance) {
-  app.post('/api/exchange', async (req, reply) => {
-    const parsed = Body.safeParse(req.body);
-    if (!parsed.success) {
-      reply.code(400);
-      return { error: 'Invalid body', issues: parsed.error.issues };
-    }
-    const { publicToken, institutionId, institutionName } = parsed.data;
+  app.post<{ Body: ExchangeBody }>('/api/exchange', { schema: { body: exchangeBody } }, async (req) => {
+    const { publicToken, institutionId, institutionName } = req.body;
 
     const ex = await plaid.itemPublicTokenExchange({ public_token: publicToken });
     const accessToken = ex.data.access_token;

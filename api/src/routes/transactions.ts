@@ -1,25 +1,65 @@
-import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { idParams, type IdParams } from './id-params.js';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../db/client.js';
 
-const FilterQuery = z.object({
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
-  accountId: z.string().optional(),
-  categoryId: z.string().optional(),
-  plaidCategory: z.string().optional(),
-  search: z.string().optional(),
-  minAmount: z.coerce.number().optional(),
-  maxAmount: z.coerce.number().optional(),
-});
+type FilterQuery = {
+  startDate?: string;
+  endDate?: string;
+  accountId?: string;
+  categoryId?: string;
+  plaidCategory?: string;
+  search?: string;
+  minAmount?: number;
+  maxAmount?: number;
+};
 
-const Query = FilterQuery.extend({
-  limit: z.coerce.number().min(1).max(500).optional().default(100),
-  offset: z.coerce.number().min(0).optional().default(0),
-});
+type PageQuery = FilterQuery & { limit: number; offset: number };
+type PatchBody = { customCategoryId?: string | null; notes?: string | null };
 
-function buildWhere(q: z.infer<typeof FilterQuery>): Prisma.TransactionWhereInput {
+const filterQuery = {
+  type: 'object',
+  properties: {
+    startDate: { type: 'string' },
+    endDate: { type: 'string' },
+    accountId: { type: 'string' },
+    categoryId: { type: 'string' },
+    plaidCategory: { type: 'string' },
+    search: { type: 'string' },
+    minAmount: { type: 'number' },
+    maxAmount: { type: 'number' },
+  },
+  additionalProperties: false,
+};
+
+const pageQuery = {
+  ...filterQuery,
+  properties: {
+    ...filterQuery.properties,
+    limit: { type: 'integer', minimum: 1, maximum: 500, default: 100 },
+    offset: { type: 'integer', minimum: 0, default: 0 },
+  },
+};
+
+const patchBody = {
+  type: 'object',
+  properties: {
+    customCategoryId: { type: 'string', nullable: true },
+    notes: { type: 'string', nullable: true },
+  },
+  additionalProperties: false,
+};
+
+async function parseNumericQuery(request: FastifyRequest) {
+  // Query values arrive as strings. Keep coercion disabled for JSON bodies.
+  const query = request.query as Record<string, unknown>;
+  for (const field of ['minAmount', 'maxAmount', 'limit', 'offset']) {
+    const value = query[field];
+    if (typeof value === 'string') query[field] = Number(value);
+  }
+}
+
+function buildWhere(q: FilterQuery): Prisma.TransactionWhereInput {
   const where: Prisma.TransactionWhereInput = {};
   if (q.startDate || q.endDate) {
     where.date = {};
@@ -44,13 +84,11 @@ function buildWhere(q: z.infer<typeof FilterQuery>): Prisma.TransactionWhereInpu
 }
 
 export async function transactionRoutes(app: FastifyInstance) {
-  app.get('/api/transactions/summary', async (req, reply) => {
-    const parsed = FilterQuery.safeParse(req.query);
-    if (!parsed.success) {
-      reply.code(400);
-      return { error: 'Invalid query', issues: parsed.error.issues };
-    }
-    const baseWhere = buildWhere(parsed.data);
+  app.get<{ Querystring: FilterQuery }>('/api/transactions/summary', {
+    schema: { querystring: filterQuery },
+    preValidation: parseNumericQuery,
+  }, async (req) => {
+    const baseWhere = buildWhere(req.query);
     const spendingWhere: Prisma.TransactionWhereInput = { AND: [baseWhere, { amount: { gt: 0 } }] };
 
     const [agg, groups] = await Promise.all([
@@ -77,13 +115,11 @@ export async function transactionRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get('/api/transactions', async (req, reply) => {
-    const parsed = Query.safeParse(req.query);
-    if (!parsed.success) {
-      reply.code(400);
-      return { error: 'Invalid query', issues: parsed.error.issues };
-    }
-    const q = parsed.data;
+  app.get<{ Querystring: PageQuery }>('/api/transactions', {
+    schema: { querystring: pageQuery },
+    preValidation: parseNumericQuery,
+  }, async (req) => {
+    const q = req.query;
     const where = buildWhere(q);
 
     const [rows, total] = await Promise.all([
@@ -128,20 +164,13 @@ export async function transactionRoutes(app: FastifyInstance) {
     };
   });
 
-  const PatchBody = z.object({
-    customCategoryId: z.string().nullable().optional(),
-    notes: z.string().nullable().optional(),
-  });
-  app.patch('/api/transactions/:id', async (req, reply) => {
-    const { id } = z.object({ id: z.string() }).parse(req.params);
-    const parsed = PatchBody.safeParse(req.body);
-    if (!parsed.success) {
-      reply.code(400);
-      return { error: 'Invalid body', issues: parsed.error.issues };
-    }
+  app.patch<{ Params: IdParams; Body: PatchBody }>('/api/transactions/:id', {
+    schema: { params: idParams, body: patchBody },
+  }, async (req) => {
+    const { id } = req.params;
     const updated = await prisma.transaction.update({
       where: { id },
-      data: parsed.data,
+      data: req.body,
     });
     return { id: updated.id };
   });
