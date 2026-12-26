@@ -26,10 +26,10 @@ export async function itemRoutes(app: FastifyInstance) {
       await refreshAccounts(id);
       const result = await syncTransactions(id);
       return { ok: true, ...result };
-    } catch (err: unknown) {
-      req.log.error({ err }, 'refresh failed');
+    } catch {
+      req.log.error('refresh failed');
       reply.code(500);
-      return { ok: false, error: (err as Error).message };
+      return { ok: false, error: 'Could not refresh this account' };
     }
   });
 
@@ -45,8 +45,8 @@ export async function itemRoutes(app: FastifyInstance) {
         added += r.added;
         modified += r.modified;
         removed += r.removed;
-      } catch (err) {
-        req.log.error({ err, itemId: it.id }, 'refresh failed for item');
+      } catch {
+        req.log.error({ itemId: it.id }, 'refresh failed for item');
       }
     }
     return { ok: true, items: items.length, added, modified, removed };
@@ -59,8 +59,8 @@ export async function itemRoutes(app: FastifyInstance) {
     // Best-effort remove on Plaid side
     try {
       await plaid.itemRemove({ access_token: decrypt(item.accessTokenEnc) });
-    } catch (err) {
-      req.log.warn({ err }, 'plaid itemRemove failed (continuing)');
+    } catch {
+      req.log.warn('plaid itemRemove failed (continuing)');
     }
     await prisma.item.delete({ where: { id } });
     return { ok: true };

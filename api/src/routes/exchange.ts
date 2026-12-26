@@ -43,8 +43,8 @@ export async function exchangeRoutes(app: FastifyInstance) {
     try {
       await refreshAccounts(item.id);
       await syncTransactions(item.id);
-    } catch (err) {
-      req.log.error({ err }, 'initial sync failed');
+    } catch {
+      req.log.error('initial sync failed');
     }
 
     return { itemId: item.id };
